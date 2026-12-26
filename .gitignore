@@ -1,0 +1,18 @@
+# Gradle & Build
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+
+# Local config
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys
+*.keystore
+*.jks

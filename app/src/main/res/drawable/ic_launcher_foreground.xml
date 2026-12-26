@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist open book / card silhouette -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,36 L54,42 L78,36 L78,72 L54,78 L30,72 Z"
+        android:strokeColor="#F7F6F2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,42 L54,78"
+        android:strokeColor="#F7F6F2"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.5" />
+    <!-- Subtle calm text lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37,50 L47,52.5 M37,60 L47,62.5"
+        android:strokeColor="#DDE9E4"
+        android:strokeLineCap="round"
+        android:strokeWidth="3" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M61,52.5 L71,50 M61,62.5 L71,60"
+        android:strokeColor="#DDE9E4"
+        android:strokeLineCap="round"
+        android:strokeWidth="3" />
+</vector>
