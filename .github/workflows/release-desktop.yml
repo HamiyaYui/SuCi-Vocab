@@ -1,0 +1,61 @@
+name: Build & Upload Windows Single-File Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing GitHub Release tag (e.g. v1.2.0)'
+        required: true
+        default: 'v1.2.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: desktop/web/package-lock.json
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build single-file React web bundle
+        run: |
+          Set-Location desktop/web
+          npm ci
+          npm run build
+
+      - name: Publish single-file portable Windows EXE
+        run: |
+          Set-Location desktop/host
+          dotnet publish -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o ../dist
+
+      - name: Upload EXE to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ inputs.tag }}"
+          $outName = "SuCi-Vocab-$tag-win-x64.exe"
+          Copy-Item "desktop/dist/SuCi-Vocab.exe" $outName -Force
+          gh release upload $tag $outName --clobber
