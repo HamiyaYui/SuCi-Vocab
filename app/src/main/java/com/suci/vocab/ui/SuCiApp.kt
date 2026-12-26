@@ -32,10 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
@@ -78,6 +80,7 @@ import com.suci.vocab.ui.adaptive.WindowLayoutClass
 import com.suci.vocab.ui.adaptive.calculateWindowLayoutClass
 import com.suci.vocab.ui.home.HomeScreen
 import com.suci.vocab.ui.importer.ImportScreen
+import com.suci.vocab.ui.match.MatchGameScreen
 import com.suci.vocab.ui.mistakes.MistakesScreen
 import com.suci.vocab.ui.settings.SettingsScreen
 import com.suci.vocab.ui.study.StudyScreen
@@ -92,6 +95,7 @@ enum class MainTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("学习", Icons.Rounded.Home, Icons.Outlined.Home),
+    MATCH("连连看", Icons.Rounded.Extension, Icons.Outlined.Extension),
     WORDBOOK("词库", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     MISTAKES("错题", Icons.Rounded.ErrorOutline, Icons.Outlined.ErrorOutline),
     SETTINGS("设置", Icons.Rounded.Settings, Icons.Outlined.Settings)
@@ -194,6 +198,16 @@ fun SuCiApp(app: SuCiApplication) {
                                                 settings = settings,
                                                 request = overlay.request,
                                                 onExit = { overlayRoute = null },
+                                                onLaunchMixedReview = {
+                                                    overlayRoute = OverlayRoute.Study(
+                                                        StudyLaunchRequest(
+                                                            sessionType = SessionType.MIXED_REVIEW,
+                                                            wordbookId = overlay.request.wordbookId,
+                                                            initialMode = StudyMode.MIXED,
+                                                            title = "混合复习巩固"
+                                                        )
+                                                    )
+                                                },
                                                 onShowMessage = showMessage
                                             )
                                         }
@@ -438,6 +452,13 @@ private fun MainTabContent(
                 onOpenImport = onOpenImport,
                 onOpenMistakes = { onNavigateTab(MainTab.MISTAKES) },
                 onOpenWordbooks = { onNavigateTab(MainTab.WORDBOOK) }
+            )
+
+            MainTab.MATCH -> MatchGameScreen(
+                repository = app.repository,
+                ttsManager = app.ttsManager,
+                settings = settings,
+                onShowMessage = onShowMessage
             )
 
             MainTab.WORDBOOK -> WordbookScreen(

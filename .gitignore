@@ -16,3 +16,10 @@ local.properties
 # Signing keys
 *.keystore
 *.jks
+
+# Desktop build outputs
+desktop/web/node_modules/
+desktop/web/dist/
+desktop/host/bin/
+desktop/host/obj/
+desktop/dist/

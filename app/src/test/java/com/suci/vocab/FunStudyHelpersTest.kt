@@ -2,6 +2,7 @@ package com.suci.vocab
 
 import com.suci.vocab.domain.FunStudyHelpers
 import com.suci.vocab.domain.MatchPairItem
+import com.suci.vocab.domain.StudyMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +36,23 @@ class FunStudyHelpersTest {
         assertEquals(target.sorted(), tiles.map { it.char }.sorted())
         assertEquals(tiles.size, tiles.map { it.id }.toSet().size)
         assertNotEquals(target, tiles.map { it.char })
+    }
+
+    @Test
+    fun pickMixedExerciseModeNeverReturnsMixedAndRotatesOnRetry() {
+        val m1 = FunStudyHelpers.pickMixedExerciseMode(wordId = 7L, repetitions = 0, attemptIndex = 0)
+        assertNotEquals(StudyMode.MIXED, m1)
+        val m2 = FunStudyHelpers.pickMixedExerciseMode(wordId = 7L, repetitions = 0, attemptIndex = 1, previousMode = m1)
+        assertNotEquals(StudyMode.MIXED, m2)
+        assertNotEquals(m1, m2)
+
+        val poolCovered = (0 until 4).map { idx ->
+            FunStudyHelpers.pickMixedExerciseMode(wordId = 3L, repetitions = 1, attemptIndex = idx)
+        }.toSet()
+        assertEquals(
+            setOf(StudyMode.QUIZ, StudyMode.SPELLING, StudyMode.SCRAMBLE, StudyMode.FLASHCARD),
+            poolCovered
+        )
     }
 
     @Test

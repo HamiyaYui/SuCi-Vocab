@@ -1,15 +1,17 @@
 package com.suci.vocab.domain
 
 enum class StudyMode(val label: String) {
-    FLASHCARD("卡片"),
+    MIXED("智能混合"),
+    FLASHCARD("卡片自测"),
     QUIZ("选义"),
-    SPELLING("拼写"),
-    MATCH("连连看"),
-    SCRAMBLE("拼词");
+    SCRAMBLE("拼词"),
+    SPELLING("拼写");
 
     companion object {
-        fun fromCode(code: String?): StudyMode =
-            entries.firstOrNull { it.name.equals(code, ignoreCase = true) } ?: FLASHCARD
+        fun fromCode(code: String?): StudyMode {
+            if (code.equals("MATCH", ignoreCase = true)) return MIXED
+            return entries.firstOrNull { it.name.equals(code, ignoreCase = true) } ?: MIXED
+        }
     }
 }
 
@@ -20,9 +22,8 @@ enum class RecallRating(val label: String) {
 }
 
 enum class SessionType(val label: String) {
-    DAILY_MIX("今日计划"),
-    NEW_ONLY("学习新词"),
-    REVIEW_ONLY("到期复习"),
+    NEW_LEARN("新学模式"),
+    MIXED_REVIEW("复习巩固"),
     MISTAKE_DRILL("错题重练"),
     WORDBOOK_PRACTICE("词库练习")
 }

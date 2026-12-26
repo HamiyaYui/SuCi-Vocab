@@ -13,6 +13,24 @@ class SpacedRepetitionEngineTest {
     private val baseTime = 1_700_000_000_000L
 
     @Test
+    fun evaluateNewLearnMarksWordImmediatelyDueForConsolidation() {
+        val fresh = WordProgressEntity(wordId = 10L, status = MasteryStatus.NEW.name)
+
+        val normal = SpacedRepetitionEngine.evaluateNewLearn(fresh, markAsDifficult = false, nowMillis = baseTime)
+        assertTrue(normal.wasNewWord)
+        assertEquals(MasteryStatus.LEARNING.name, normal.updatedProgress.status)
+        assertEquals(0L, normal.updatedProgress.nextReviewAt)
+        assertFalse(normal.updatedProgress.isInMistakeBook)
+        assertFalse(normal.requeueInSession)
+
+        val difficult = SpacedRepetitionEngine.evaluateNewLearn(fresh, markAsDifficult = true, nowMillis = baseTime)
+        assertEquals(MasteryStatus.LEARNING.name, difficult.updatedProgress.status)
+        assertEquals(0L, difficult.updatedProgress.nextReviewAt)
+        assertTrue(difficult.updatedProgress.isInMistakeBook)
+        assertEquals(1, difficult.updatedProgress.mistakeCount)
+    }
+
+    @Test
     fun forgotAddsToMistakeBookResetsStreakAndRequeues() {
         val current = WordProgressEntity(
             wordId = 1L,
@@ -42,7 +60,7 @@ class SpacedRepetitionEngineTest {
         assertEquals(0, outcome.updatedProgress.consecutiveCorrectInMistake)
         assertTrue(outcome.updatedProgress.isInMistakeBook)
         assertFalse(outcome.graduatedFromMistakeBook)
-        assertEquals(baseTime, outcome.updatedProgress.nextReviewAt)
+        assertEquals(0L, outcome.updatedProgress.nextReviewAt)
     }
 
     @Test

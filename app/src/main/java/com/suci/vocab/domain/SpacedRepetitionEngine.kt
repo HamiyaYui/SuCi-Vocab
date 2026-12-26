@@ -17,6 +17,36 @@ data class ReviewOutcome(
 object SpacedRepetitionEngine {
     const val DAY_MILLIS: Long = 24L * 60L * 60L * 1000L
 
+    /**
+     * Records first exposure in 新学模式 (direct meaning + example card).
+     * Sets nextReviewAt = 0L so the word is immediately ready for 复习巩固 (mixed consolidation).
+     */
+    fun evaluateNewLearn(
+        current: WordProgressEntity,
+        markAsDifficult: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis()
+    ): ReviewOutcome {
+        val wasNew = current.status == MasteryStatus.NEW.name
+        val updated = current.copy(
+            status = MasteryStatus.LEARNING.name,
+            intervalDays = 0,
+            repetitions = 0,
+            nextReviewAt = 0L,
+            lastReviewedAt = nowMillis,
+            mistakeCount = if (markAsDifficult) current.mistakeCount + 1 else current.mistakeCount,
+            consecutiveCorrectInMistake = if (markAsDifficult) 0 else current.consecutiveCorrectInMistake,
+            isInMistakeBook = if (markAsDifficult) true else current.isInMistakeBook,
+            lastMistakeAt = if (markAsDifficult) nowMillis else current.lastMistakeAt
+        )
+        return ReviewOutcome(
+            updatedProgress = updated,
+            requeueInSession = false,
+            requeueDelay = 0,
+            wasNewWord = wasNew,
+            graduatedFromMistakeBook = false
+        )
+    }
+
     fun evaluate(
         current: WordProgressEntity,
         rating: RecallRating,
@@ -34,7 +64,7 @@ object SpacedRepetitionEngine {
                     easeFactor = max(1.3, current.easeFactor - 0.20),
                     intervalDays = 0,
                     repetitions = 0,
-                    nextReviewAt = nowMillis,
+                    nextReviewAt = 0L,
                     lastReviewedAt = nowMillis,
                     mistakeCount = current.mistakeCount + 1,
                     consecutiveCorrectInMistake = 0,

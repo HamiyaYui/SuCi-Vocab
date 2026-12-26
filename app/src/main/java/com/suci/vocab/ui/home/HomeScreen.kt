@@ -92,9 +92,7 @@ fun HomeScreen(
     val layoutClass = LocalWindowLayoutClass.current
 
     val activeBook = wordbooks.firstOrNull { it.id == settings.activeWordbookId } ?: wordbooks.firstOrNull()
-    var selectedMode by remember(settings.defaultStudyMode) {
-        mutableStateOf(StudyMode.fromCode(settings.defaultStudyMode))
-    }
+    val defaultReviewMode = StudyMode.fromCode(settings.defaultStudyMode)
 
     val horizontalPadding by animateDpAsState(
         targetValue = if (layoutClass == WindowLayoutClass.EXPANDED) 36.dp else 20.dp,
@@ -169,17 +167,28 @@ fun HomeScreen(
                         activeBook = activeBook,
                         todayLog = todayLog,
                         dailyNewTarget = settings.dailyNewTarget,
-                        selectedMode = selectedMode,
-                        onSelectMode = { selectedMode = it },
+                        defaultReviewMode = defaultReviewMode,
                         totalMistakes = totalMistakes,
-                        onStartDaily = {
+                        onStartNewLearn = {
                             activeBook?.let { book ->
                                 onStartStudy(
                                     StudyLaunchRequest(
-                                        sessionType = SessionType.DAILY_MIX,
+                                        sessionType = SessionType.NEW_LEARN,
                                         wordbookId = book.id,
-                                        initialMode = selectedMode,
-                                        title = book.name
+                                        initialMode = StudyMode.FLASHCARD,
+                                        title = "${book.name} · 新学"
+                                    )
+                                )
+                            }
+                        },
+                        onStartMixedReview = {
+                            activeBook?.let { book ->
+                                onStartStudy(
+                                    StudyLaunchRequest(
+                                        sessionType = SessionType.MIXED_REVIEW,
+                                        wordbookId = book.id,
+                                        initialMode = defaultReviewMode,
+                                        title = "混合复习巩固"
                                     )
                                 )
                             }
@@ -189,7 +198,7 @@ fun HomeScreen(
                                 StudyLaunchRequest(
                                     sessionType = SessionType.MISTAKE_DRILL,
                                     wordbookId = null,
-                                    initialMode = selectedMode,
+                                    initialMode = StudyMode.MIXED,
                                     title = "错题重练"
                                 )
                             )
@@ -222,17 +231,28 @@ fun HomeScreen(
                     activeBook = activeBook,
                     todayLog = todayLog,
                     dailyNewTarget = settings.dailyNewTarget,
-                    selectedMode = selectedMode,
-                    onSelectMode = { selectedMode = it },
+                    defaultReviewMode = defaultReviewMode,
                     totalMistakes = totalMistakes,
-                    onStartDaily = {
+                    onStartNewLearn = {
                         activeBook?.let { book ->
                             onStartStudy(
                                 StudyLaunchRequest(
-                                    sessionType = SessionType.DAILY_MIX,
+                                    sessionType = SessionType.NEW_LEARN,
                                     wordbookId = book.id,
-                                    initialMode = selectedMode,
-                                    title = book.name
+                                    initialMode = StudyMode.FLASHCARD,
+                                    title = "${book.name} · 新学"
+                                )
+                            )
+                        }
+                    },
+                    onStartMixedReview = {
+                        activeBook?.let { book ->
+                            onStartStudy(
+                                StudyLaunchRequest(
+                                    sessionType = SessionType.MIXED_REVIEW,
+                                    wordbookId = book.id,
+                                    initialMode = defaultReviewMode,
+                                    title = "混合复习巩固"
                                 )
                             )
                         }
@@ -242,7 +262,7 @@ fun HomeScreen(
                             StudyLaunchRequest(
                                 sessionType = SessionType.MISTAKE_DRILL,
                                 wordbookId = null,
-                                initialMode = selectedMode,
+                                initialMode = StudyMode.MIXED,
                                 title = "错题重练"
                             )
                         )
@@ -360,10 +380,10 @@ private fun TodayPlanCard(
     activeBook: WordbookSummary?,
     todayLog: StudyLogEntity?,
     dailyNewTarget: Int,
-    selectedMode: StudyMode,
-    onSelectMode: (StudyMode) -> Unit,
+    defaultReviewMode: StudyMode,
     totalMistakes: Int,
-    onStartDaily: () -> Unit,
+    onStartNewLearn: () -> Unit,
+    onStartMixedReview: () -> Unit,
     onStartMistakes: () -> Unit
 ) {
     val semantic = LocalSuCiColors.current
@@ -372,6 +392,7 @@ private fun TodayPlanCard(
     val remainingNew = (dailyNewTarget - learnedNewToday).coerceAtLeast(0)
         .coerceAtMost(activeBook?.newWords ?: 0)
     val dueCount = activeBook?.dueWords ?: 0
+    val learnedTotalInBook = (activeBook?.masteredWords ?: 0) + (activeBook?.learningWords ?: 0)
 
     SuCiCard(modifier = Modifier.fillMaxWidth(), contentPadding = 22.dp) {
         Row(
@@ -391,14 +412,14 @@ private fun TodayPlanCard(
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            MetricBlock(value = remainingNew.toString(), label = "待学新词")
-            MetricBlock(value = dueCount.toString(), label = "待复习")
+            MetricBlock(value = remainingNew.toString(), label = "今日待新学")
+            MetricBlock(value = dueCount.toString(), label = "待复习巩固")
             MetricBlock(
                 value = totalMistakes.toString(),
                 label = "错题待练",
@@ -406,7 +427,7 @@ private fun TodayPlanCard(
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
 
         // Mastery progress bar
         val progress = activeBook?.masteryFraction ?: 0f
@@ -431,56 +452,76 @@ private fun TodayPlanCard(
 
         Spacer(Modifier.height(20.dp))
 
-        // Mode switcher pills
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            StudyMode.entries.forEach { mode ->
-                val selected = mode == selectedMode
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelectMode(mode) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                ) {
-                    Text(
-                        text = mode.label,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        // Primary CTA
+        // Stage 1: New Learn Mode (direct meaning + example card)
         Button(
-            onClick = onStartDaily,
-            enabled = activeBook != null && activeBook.totalWords > 0,
+            onClick = onStartNewLearn,
+            enabled = activeBook != null && activeBook.newWords > 0,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(52.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
             Text(
-                text = if (remainingNew == 0 && dueCount == 0 && learnedNewToday > 0) {
-                    "巩固练习一组"
-                } else {
-                    "开始今日学习"
-                },
+                text = if (remainingNew > 0) "新学模式 · 认识新词 ($remainingNew)" else "新学模式 · 再学一组",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "卡片直接展示释义与双语例句，先建立初印象",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        // Stage 2: Mixed Consolidation / Review Mode
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(enabled = activeBook != null && learnedTotalInBook > 0, onClick = onStartMixedReview),
+            shape = RoundedCornerShape(14.dp),
+            color = if (learnedTotalInBook > 0) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (dueCount > 0) "复习巩固 · ${defaultReviewMode.label} ($dueCount)" else "复习巩固 · ${defaultReviewMode.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (learnedTotalInBook > 0) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        Icons.Outlined.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (learnedTotalInBook > 0) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = if (learnedTotalInBook > 0) {
+                        "刚学新词 + 到期旧词 · 选义 / 拼词 / 拼写 / 卡片混合强化"
+                    } else {
+                        "先在「新学模式」认识第一组新词，即可开启混合巩固"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (learnedTotalInBook > 0) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         if (totalMistakes > 0) {

@@ -82,32 +82,68 @@ class VocabRepository(
         val remainingNewToday = (settings.dailyNewTarget - learnedNewToday).coerceAtLeast(0)
 
         when (sessionType) {
+            SessionType.NEW_LEARN -> {
+                val targetBookId = wordbookId ?: return@withContext emptyList()
+                val newLimit = if (remainingNewToday > 0) remainingNewToday else settings.dailyNewTarget
+                database.wordDao().getNewWords(targetBookId, newLimit)
+            }
+            SessionType.MIXED_REVIEW -> {
+                val targetBookId = wordbookId ?: return@withContext emptyList()
+                val due = database.wordDao().getDueReviewWords(targetBookId, now, settings.dailyReviewLimit)
+                if (due.isNotEmpty()) {
+                    due.shuffled()
+                } else {
+                    database.wordDao().getLearnedWordsForExtraReview(targetBookId, settings.dailyNewTarget).shuffled()
+                }
+            }
             SessionType.MISTAKE_DRILL -> {
                 database.progressDao().getMistakeWords(
                     wordbookId = wordbookId,
                     minMistakes = if (onlyHighFrequencyMistakes) 3 else 1
-                )
-            }
-            SessionType.DAILY_MIX -> {
-                val targetBookId = wordbookId ?: return@withContext emptyList()
-                val due = database.wordDao().getDueReviewWords(targetBookId, now, settings.dailyReviewLimit)
-                val newLimit = if (remainingNewToday > 0) remainingNewToday else 10
-                val fresh = database.wordDao().getNewWords(targetBookId, newLimit)
-                due + fresh
-            }
-            SessionType.NEW_ONLY -> {
-                val targetBookId = wordbookId ?: return@withContext emptyList()
-                database.wordDao().getNewWords(targetBookId, settings.dailyNewTarget)
-            }
-            SessionType.REVIEW_ONLY -> {
-                val targetBookId = wordbookId ?: return@withContext emptyList()
-                database.wordDao().getDueReviewWords(targetBookId, now, settings.dailyReviewLimit)
+                ).shuffled()
             }
             SessionType.WORDBOOK_PRACTICE -> {
                 val targetBookId = wordbookId ?: return@withContext emptyList()
-                database.wordDao().getWordsInWordbook(targetBookId)
+                database.wordDao().getWordsInWordbook(targetBookId).shuffled()
             }
         }
+    }
+
+    suspend fun getWordsForMatchGame(
+        wordbookId: Long?,
+        onlyMistakes: Boolean
+    ): List<WordWithProgress> = withContext(Dispatchers.IO) {
+        if (onlyMistakes) {
+            database.progressDao().getMistakeWords(wordbookId = wordbookId, minMistakes = 1).shuffled()
+        } else {
+            val targetId = wordbookId ?: database.wordbookDao().getAll().firstOrNull()?.id
+                ?: return@withContext emptyList()
+            database.wordDao().getWordsInWordbook(targetId).shuffled()
+        }
+    }
+
+    suspend fun recordNewLearn(
+        wordWithProgress: WordWithProgress,
+        markAsDifficult: Boolean
+    ): ReviewOutcome = withContext(Dispatchers.IO) {
+        val current = database.progressDao().getByWordId(wordWithProgress.word.id)
+            ?: wordWithProgress.toProgressEntity()
+        val outcome = SpacedRepetitionEngine.evaluateNewLearn(
+            current = current,
+            markAsDifficult = markAsDifficult
+        )
+        database.withTransaction {
+            database.progressDao().upsert(outcome.updatedProgress)
+            val key = todayKey()
+            val log = database.studyLogDao().getByDate(key) ?: StudyLogEntity(dateKey = key)
+            val updatedLog = if (outcome.wasNewWord) {
+                log.copy(newWordsCount = log.newWordsCount + 1)
+            } else {
+                log
+            }
+            database.studyLogDao().upsert(updatedLog)
+        }
+        outcome
     }
 
     suspend fun getDistractorMeanings(wordId: Long, correctMeaning: String, count: Int = 3): List<String> =

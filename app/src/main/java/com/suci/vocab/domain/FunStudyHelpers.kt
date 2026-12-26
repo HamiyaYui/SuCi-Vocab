@@ -31,7 +31,6 @@ object FunStudyHelpers {
         }
         var shuffled = items.shuffled(random)
         if (shuffled.map { it.wordId } == items.map { it.wordId }) {
-            // Rotate by 1 to avoid identical alignment after shuffle
             shuffled = shuffled.drop(1) + shuffled.first()
         }
         return MatchRound(leftItems = items, rightItems = shuffled)
@@ -61,6 +60,31 @@ object FunStudyHelpers {
             }
         }
         return shuffled
+    }
+
+    /**
+     * Picks a concrete exercise mode for 智能混合 consolidation so every word
+     * rotates across 选义 / 拼词 / 拼写 / 卡片自测, never repeating previousMode on retries.
+     */
+    fun pickMixedExerciseMode(
+        wordId: Long,
+        repetitions: Int,
+        attemptIndex: Int,
+        previousMode: StudyMode? = null
+    ): StudyMode {
+        val pool = if (repetitions <= 0) {
+            listOf(StudyMode.QUIZ, StudyMode.SCRAMBLE, StudyMode.FLASHCARD, StudyMode.SPELLING)
+        } else {
+            listOf(StudyMode.QUIZ, StudyMode.SPELLING, StudyMode.SCRAMBLE, StudyMode.FLASHCARD)
+        }
+        val rawIndex = (wordId + attemptIndex).toInt()
+        val startIndex = ((rawIndex % pool.size) + pool.size) % pool.size
+        val picked = pool[startIndex]
+        return if (picked == previousMode) {
+            pool[(startIndex + 1) % pool.size]
+        } else {
+            picked
+        }
     }
 
     fun formatConciseMeaning(pos: String, meaning: String): String {

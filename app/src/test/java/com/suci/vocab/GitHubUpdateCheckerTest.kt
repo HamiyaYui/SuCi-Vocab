@@ -41,6 +41,9 @@ class GitHubUpdateCheckerTest {
         assertEquals("1.2.0", avail.latestVersion)
         assertEquals("素词 v1.2.0", avail.title)
         assertTrue(avail.apkDownloadUrl!!.endsWith(".apk"))
+
+        val upToDate = GitHubUpdateChecker.parseLatestReleaseJson(sample, "1.2.0")
+        assertTrue(upToDate is UpdateCheckResult.UpToDate)
     }
 
     @Test

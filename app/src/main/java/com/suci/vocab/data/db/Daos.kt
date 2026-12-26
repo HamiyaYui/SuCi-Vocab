@@ -175,6 +175,32 @@ interface WordDao {
 
     @Query(
         """
+        SELECT 
+            w.*,
+            COALESCE(p.status, 'NEW') AS status,
+            COALESCE(p.easeFactor, 2.5) AS easeFactor,
+            COALESCE(p.intervalDays, 0) AS intervalDays,
+            COALESCE(p.repetitions, 0) AS repetitions,
+            COALESCE(p.nextReviewAt, 0) AS nextReviewAt,
+            p.lastReviewedAt AS lastReviewedAt,
+            COALESCE(p.mistakeCount, 0) AS mistakeCount,
+            COALESCE(p.consecutiveCorrectInMistake, 0) AS consecutiveCorrectInMistake,
+            COALESCE(p.isInMistakeBook, 0) AS isInMistakeBook,
+            p.lastMistakeAt AS lastMistakeAt,
+            wb.name AS wordbookName
+        FROM words w
+        INNER JOIN wordbooks wb ON wb.id = w.wordbookId
+        LEFT JOIN word_progress p ON p.wordId = w.id
+        WHERE w.wordbookId = :wordbookId
+          AND COALESCE(p.status, 'NEW') != 'NEW'
+        ORDER BY COALESCE(p.lastReviewedAt, 0) ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getLearnedWordsForExtraReview(wordbookId: Long, limit: Int): List<WordWithProgress>
+
+    @Query(
+        """
         SELECT DISTINCT meaning FROM words
         WHERE id != :excludeWordId AND meaning != :excludeMeaning AND LENGTH(TRIM(meaning)) > 0
         ORDER BY RANDOM()

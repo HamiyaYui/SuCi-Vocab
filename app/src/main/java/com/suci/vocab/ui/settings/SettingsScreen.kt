@@ -23,10 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -129,7 +127,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = semantic.cardBorder)
                 Spacer(Modifier.height(14.dp))
 
-                Text("默认学习模式", style = MaterialTheme.typography.bodyMedium)
+                Text("复习巩固默认题型", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -283,7 +281,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "学习模式：卡片 / 选义 / 拼写 / 连连看 / 拼词。支持导入 CSV / TSV / TXT / JSON / 四六级 NDJSON / Excel (.xlsx) / Anki (.apkg) / Markdown (.md) / 有道生词本 (.xml)。",
+                    text = "新学模式直接展示释义与例句；复习巩固默认采用选义、拼词、拼写与卡片自测智能混合。独立「连连看」栏目适合轻松配对记忆。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -302,27 +300,15 @@ fun SettingsScreen(
 
                 ExternalLinkRow(
                     icon = Icons.Outlined.PlayCircleOutline,
-                    title = "开发者主页（哔哩哔哩）",
-                    subtitle = AppMetadata.BILIBILI_URL,
+                    title = "开发者主页",
+                    subtitle = AppMetadata.DEVELOPER_BILIBILI_NAME,
                     onClick = { openExternalUrl(context, AppMetadata.BILIBILI_URL, onShowMessage) }
                 )
                 ExternalLinkRow(
                     icon = Icons.Outlined.Person,
                     title = "开发者 GitHub",
-                    subtitle = AppMetadata.GITHUB_PROFILE_URL,
+                    subtitle = AppMetadata.DEVELOPER_GITHUB_NAME,
                     onClick = { openExternalUrl(context, AppMetadata.GITHUB_PROFILE_URL, onShowMessage) }
-                )
-                ExternalLinkRow(
-                    icon = Icons.Outlined.Code,
-                    title = "项目地址（开源仓库）",
-                    subtitle = AppMetadata.PROJECT_URL,
-                    onClick = { openExternalUrl(context, AppMetadata.PROJECT_URL, onShowMessage) }
-                )
-                ExternalLinkRow(
-                    icon = Icons.Outlined.SystemUpdate,
-                    title = "更新源（GitHub Releases）",
-                    subtitle = AppMetadata.RELEASES_URL,
-                    onClick = { openExternalUrl(context, AppMetadata.RELEASES_URL, onShowMessage) }
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -340,7 +326,7 @@ fun SettingsScreen(
                                         onShowMessage("当前已是最新版本（v${result.currentVersion}）")
                                     }
                                     is UpdateCheckResult.NoReleaseYet -> {
-                                        onShowMessage("暂无已发布的新版本，可稍后访问 Releases")
+                                        onShowMessage("暂无已发布的新版本")
                                     }
                                     is UpdateCheckResult.Error -> {
                                         onShowMessage(result.message)
@@ -362,10 +348,10 @@ fun SettingsScreen(
                         Text(if (checkingUpdate) "检查中…" else "检查更新")
                     }
                     OutlinedButton(
-                        onClick = onOpenImport,
+                        onClick = { openExternalUrl(context, AppMetadata.PROJECT_URL, onShowMessage) },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("打开词库导入")
+                        Text("项目地址")
                     }
                 }
             }
