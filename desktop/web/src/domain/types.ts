@@ -46,7 +46,7 @@ export const ALL_STUDY_MODES: StudyMode[] = ['MIXED', 'FLASHCARD', 'QUIZ', 'SCRA
 
 export const AppMetadata = {
   APP_NAME: '素词',
-  APP_VERSION: '1.2.0',
+  APP_VERSION: '1.4.0',
   DEVELOPER_NAME: 'HamiyaYui / 羽宫昀熠',
   DEVELOPER_BILIBILI_NAME: '羽宫昀熠',
   DEVELOPER_GITHUB_NAME: 'HamiyaYui',
@@ -111,16 +111,37 @@ export interface UserSettings {
   ttsAccent: TtsAccent;
   themeMode: ThemeMode;
   showPhoneticOnFront: boolean;
+  aiProviderPreset?: string;
+  aiBaseUrl?: string;
+  aiModel?: string;
+  aiApiKey?: string;
+}
+
+export interface UserProfileRecord {
+  id: number;
+  name: string;
+  note: string;
+  activeWordbookId: number;
+  createdAt: number;
+}
+
+export interface ProfileSummary extends UserProfileRecord {
+  learnedWords: number;
+  masteredWords: number;
+  mistakeWords: number;
 }
 
 export interface AppDatabaseState {
   version: number;
   nextWordbookId: number;
   nextWordId: number;
+  nextProfileId: number;
+  activeProfileId: number;
+  profiles: UserProfileRecord[];
   wordbooks: WordbookRecord[];
   words: WordRecord[];
-  progress: Record<number, WordProgressRecord>;
-  studyLogs: Record<string, StudyLogRecord>;
+  progressByProfile: Record<number, Record<number, WordProgressRecord>>;
+  studyLogsByProfile: Record<number, Record<string, StudyLogRecord>>;
   settings: UserSettings;
 }
 
@@ -162,6 +183,10 @@ export function defaultSettings(): UserSettings {
     ttsAccent: 'US',
     themeMode: 'SYSTEM',
     showPhoneticOnFront: true,
+    aiProviderPreset: 'ZHIPU',
+    aiBaseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    aiModel: 'glm-4v-flash',
+    aiApiKey: '',
   };
 }
 

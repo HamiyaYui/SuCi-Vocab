@@ -1,4 +1,5 @@
-import { AppDatabaseState, TtsAccent, defaultSettings } from '../domain/types';
+import { createEmptyAppState, normalizeAppState } from '../domain/store';
+import { AppDatabaseState, TtsAccent } from '../domain/types';
 
 export interface HostImportPayload {
   canceled?: boolean;
@@ -96,26 +97,18 @@ export const hostBridge = {
 
   async loadAppState(): Promise<AppDatabaseState> {
     if (isWebViewHost) {
-      return invokeHost<AppDatabaseState>('loadAppState');
+      const loaded = await invokeHost<unknown>('loadAppState');
+      return normalizeAppState(loaded);
     }
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
       try {
-        return JSON.parse(raw) as AppDatabaseState;
+        return normalizeAppState(JSON.parse(raw));
       } catch {
         // Reset corrupt state
       }
     }
-    return {
-      version: 1,
-      nextWordbookId: 1,
-      nextWordId: 1,
-      wordbooks: [],
-      words: [],
-      progress: {},
-      studyLogs: {},
-      settings: defaultSettings(),
-    };
+    return createEmptyAppState();
   },
 
   async saveAppState(state: AppDatabaseState): Promise<void> {
@@ -228,5 +221,44 @@ export const hostBridge = {
     if (isWebViewHost) {
       await invokeHost('setWindowTheme', { isDark });
     }
+  },
+
+  async pickImageFile(): Promise<{ canceled: boolean; fileName?: string; mimeType?: string; dataUrl?: string }> {
+    if (isWebViewHost) {
+      return invokeHost('pickImageFile');
+    }
+    return { canceled: true };
+  },
+
+  async analyzePhotoAi(params: {
+    imageBase64: string;
+    mimeType: string;
+    baseUrl: string;
+    model: string;
+    apiKey: string;
+  }): Promise<{ rawContent: string }> {
+    if (isWebViewHost) {
+      return invokeHost('analyzePhotoAi', params);
+    }
+    throw new Error('请在桌面客户端内使用 AI 识图');
+  },
+
+  async analyzePhotoOffline(params: {
+    imageBase64: string;
+    redInkOnly: boolean;
+  }): Promise<{ words: { word: string; sourceTag: string }[] }> {
+    if (isWebViewHost) {
+      return invokeHost('analyzePhotoOffline', params);
+    }
+    throw new Error('请在桌面客户端内使用离线红笔圈词');
+  },
+
+  async lookupDictionaryBatch(words: string[]): Promise<{
+    entries: Record<string, { phonetic: string; partOfSpeech: string; meaning: string; exampleEn: string; exampleZh: string }>;
+  }> {
+    if (isWebViewHost) {
+      return invokeHost('lookupDictionaryBatch', { words });
+    }
+    return { entries: {} };
   },
 };

@@ -1,10 +1,13 @@
-import { BookOpen, CircleAlert, Home, Puzzle, Settings } from 'lucide-react';
-import { AppMetadata, MainTab } from '../domain/types';
+import { BookOpen, ChevronsUpDown, CircleAlert, Home, Puzzle, Settings } from 'lucide-react';
+import { AppMetadata, MainTab, UserProfileRecord } from '../domain/types';
 
 interface SidebarProps {
   currentTab: MainTab;
   mistakeCount: number;
+  activeProfile: UserProfileRecord;
+  profileCount: number;
   onSelect: (tab: MainTab) => void;
+  onOpenProfiles: () => void;
 }
 
 const NAV_ITEMS: { id: MainTab; label: string; icon: typeof Home }[] = [
@@ -15,7 +18,15 @@ const NAV_ITEMS: { id: MainTab; label: string; icon: typeof Home }[] = [
   { id: 'SETTINGS', label: '设置', icon: Settings },
 ];
 
-export function Sidebar({ currentTab, mistakeCount, onSelect }: SidebarProps) {
+export function Sidebar({
+  currentTab,
+  mistakeCount,
+  activeProfile,
+  profileCount,
+  onSelect,
+  onOpenProfiles,
+}: SidebarProps) {
+  const initial = activeProfile.name.trim().charAt(0) || '学';
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -25,6 +36,17 @@ export function Sidebar({ currentTab, mistakeCount, onSelect }: SidebarProps) {
           <span>PC 便携版</span>
         </div>
       </div>
+
+      <button className="sidebar-profile-btn" onClick={onOpenProfiles} title={`当前学生：${activeProfile.name}（点击切换）`}>
+        <div className="profile-avatar active sm">{initial}</div>
+        <div className="sidebar-profile-meta">
+          <div className="sidebar-profile-name">{activeProfile.name}</div>
+          <div className="sidebar-profile-sub">
+            {activeProfile.note || `共 ${profileCount} 位学生`}
+          </div>
+        </div>
+        <ChevronsUpDown size={14} className="sidebar-profile-icon" color="var(--text-secondary)" />
+      </button>
 
       <nav className="nav-list">
         {NAV_ITEMS.map((item) => {

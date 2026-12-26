@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly DataStoreService _dataStore = new();
     private readonly AudioService _audioService;
     private readonly FileImportService _importService = new();
+    private readonly PhotoScanService _photoScanService = new();
     private readonly UpdateService _updateService = new();
 
     private byte[] _indexHtmlBytes = [];
@@ -124,7 +125,11 @@ public partial class MainWindow : Window
                 "pickImportFile" => _importService.PickAndParseFile(),
                 "parseDroppedFile" => HandleDroppedFile(paramObj),
                 "saveCsvFile" => HandleSaveCsv(paramObj),
-                "checkUpdate" => await _updateService.CheckLatestAsync(paramObj["currentVersion"]?.GetValue<string>() ?? "1.2.0"),
+                "pickImageFile" => _photoScanService.PickImageFile(),
+                "analyzePhotoAi" => await HandleAnalyzePhotoAiAsync(paramObj),
+                "analyzePhotoOffline" => await HandleAnalyzePhotoOfflineAsync(paramObj),
+                "lookupDictionaryBatch" => await HandleLookupDictionaryBatchAsync(paramObj),
+                "checkUpdate" => await _updateService.CheckLatestAsync(paramObj["currentVersion"]?.GetValue<string>() ?? "1.4.0"),
                 "openExternalUrl" => HandleOpenExternalUrl(paramObj),
                 "setWindowTheme" => HandleSetTheme(paramObj),
                 _ => throw new InvalidOperationException($"Unknown RPC method: {method}"),
@@ -172,6 +177,37 @@ public partial class MainWindow : Window
         var content = p["content"]?.GetValue<string>() ?? "";
         var saved = _importService.SaveCsvFile(name, content);
         return new JsonObject { ["saved"] = saved };
+    }
+
+    private async Task<JsonNode> HandleAnalyzePhotoAiAsync(JsonObject p)
+    {
+        var imageBase64 = p["imageBase64"]?.GetValue<string>() ?? "";
+        var mimeType = p["mimeType"]?.GetValue<string>() ?? "image/jpeg";
+        var baseUrl = p["baseUrl"]?.GetValue<string>() ?? "";
+        var model = p["model"]?.GetValue<string>() ?? "";
+        var apiKey = p["apiKey"]?.GetValue<string>() ?? "";
+        return await _photoScanService.AnalyzeWithAiVisionAsync(imageBase64, mimeType, baseUrl, model, apiKey);
+    }
+
+    private async Task<JsonNode> HandleAnalyzePhotoOfflineAsync(JsonObject p)
+    {
+        var imageBase64 = p["imageBase64"]?.GetValue<string>() ?? "";
+        var redInkOnly = p["redInkOnly"]?.GetValue<bool>() ?? true;
+        return await _photoScanService.AnalyzeOfflineRedInkAsync(imageBase64, redInkOnly);
+    }
+
+    private async Task<JsonNode> HandleLookupDictionaryBatchAsync(JsonObject p)
+    {
+        var list = new List<string>();
+        if (p["words"] is JsonArray arr)
+        {
+            foreach (var n in arr)
+            {
+                var w = n?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(w)) list.Add(w);
+            }
+        }
+        return await _photoScanService.LookupOnlineDictionaryBatchAsync(list);
     }
 
     private static JsonNode HandleOpenExternalUrl(JsonObject p)

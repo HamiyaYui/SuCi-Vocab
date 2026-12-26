@@ -87,6 +87,7 @@ fun MatchGameScreen(
     settings: UserSettings,
     onShowMessage: (String) -> Unit
 ) {
+    val activeProfile by repository.observeActiveProfile().collectAsState(initial = null)
     val wordbooks by repository.observeWordbookSummaries().collectAsState(initial = emptyList())
     val layoutClass = LocalWindowLayoutClass.current
     val scope = rememberCoroutineScope()
@@ -122,7 +123,8 @@ fun MatchGameScreen(
         }
     }
 
-    LaunchedEffect(effectiveBookId, onlyMistakes) {
+    LaunchedEffect(activeProfile?.id, effectiveBookId, onlyMistakes) {
+        combo = 0
         if (onlyMistakes || effectiveBookId != null) {
             reloadPool()
         } else {

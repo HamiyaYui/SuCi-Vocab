@@ -36,6 +36,7 @@ enum class TtsAccent(val label: String) {
 }
 
 data class UserSettings(
+    val activeProfileId: Long = 1L,
     val activeWordbookId: Long = -1L,
     val dailyNewTarget: Int = 20,
     val dailyReviewLimit: Int = 60,
@@ -45,11 +46,16 @@ data class UserSettings(
     val preferOnlineAudio: Boolean = true,
     val ttsAccent: TtsAccent = TtsAccent.US,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val showPhoneticOnFront: Boolean = true
+    val showPhoneticOnFront: Boolean = true,
+    val aiProviderPreset: String = "ZHIPU",
+    val aiBaseUrl: String = "https://open.bigmodel.cn/api/paas/v4",
+    val aiModel: String = "glm-4v-flash",
+    val aiApiKey: String = ""
 )
 
 class UserPreferences(private val context: Context) {
     private object Keys {
+        val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val ACTIVE_WORDBOOK_ID = longPreferencesKey("active_wordbook_id")
         val DAILY_NEW_TARGET = intPreferencesKey("daily_new_target")
         val DAILY_REVIEW_LIMIT = intPreferencesKey("daily_review_limit")
@@ -60,10 +66,15 @@ class UserPreferences(private val context: Context) {
         val TTS_ACCENT = stringPreferencesKey("tts_accent")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SHOW_PHONETIC_ON_FRONT = booleanPreferencesKey("show_phonetic_on_front")
+        val AI_PROVIDER_PRESET = stringPreferencesKey("ai_provider_preset")
+        val AI_BASE_URL = stringPreferencesKey("ai_base_url")
+        val AI_MODEL = stringPreferencesKey("ai_model")
+        val AI_API_KEY = stringPreferencesKey("ai_api_key")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         UserSettings(
+            activeProfileId = prefs[Keys.ACTIVE_PROFILE_ID] ?: 1L,
             activeWordbookId = prefs[Keys.ACTIVE_WORDBOOK_ID] ?: -1L,
             dailyNewTarget = prefs[Keys.DAILY_NEW_TARGET] ?: 20,
             dailyReviewLimit = prefs[Keys.DAILY_REVIEW_LIMIT] ?: 60,
@@ -73,8 +84,16 @@ class UserPreferences(private val context: Context) {
             preferOnlineAudio = prefs[Keys.PREFER_ONLINE_AUDIO] ?: true,
             ttsAccent = TtsAccent.fromCode(prefs[Keys.TTS_ACCENT]),
             themeMode = ThemeMode.fromCode(prefs[Keys.THEME_MODE]),
-            showPhoneticOnFront = prefs[Keys.SHOW_PHONETIC_ON_FRONT] ?: true
+            showPhoneticOnFront = prefs[Keys.SHOW_PHONETIC_ON_FRONT] ?: true,
+            aiProviderPreset = prefs[Keys.AI_PROVIDER_PRESET] ?: "ZHIPU",
+            aiBaseUrl = prefs[Keys.AI_BASE_URL] ?: "https://open.bigmodel.cn/api/paas/v4",
+            aiModel = prefs[Keys.AI_MODEL] ?: "glm-4v-flash",
+            aiApiKey = prefs[Keys.AI_API_KEY] ?: ""
         )
+    }
+
+    suspend fun setActiveProfileId(id: Long) {
+        context.dataStore.edit { it[Keys.ACTIVE_PROFILE_ID] = id }
     }
 
     suspend fun setActiveWordbookId(id: Long) {
@@ -111,5 +130,19 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setShowPhoneticOnFront(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_PHONETIC_ON_FRONT] = show }
+    }
+
+    suspend fun saveAiVisionConfig(
+        preset: String,
+        baseUrl: String,
+        model: String,
+        apiKey: String
+    ) {
+        context.dataStore.edit {
+            it[Keys.AI_PROVIDER_PRESET] = preset
+            it[Keys.AI_BASE_URL] = baseUrl.trim()
+            it[Keys.AI_MODEL] = model.trim()
+            it[Keys.AI_API_KEY] = apiKey.trim()
+        }
     }
 }

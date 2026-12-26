@@ -8,6 +8,61 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+interface ProfileDao {
+    @Query(
+        """
+        SELECT
+            pr.id,
+            pr.name,
+            pr.note,
+            pr.activeWordbookId,
+            pr.createdAt,
+            SUM(CASE WHEN p.wordId IS NOT NULL AND p.status != 'NEW' THEN 1 ELSE 0 END) AS learnedWords,
+            SUM(CASE WHEN p.wordId IS NOT NULL AND p.status = 'MASTERED' THEN 1 ELSE 0 END) AS masteredWords,
+            SUM(CASE WHEN p.wordId IS NOT NULL AND p.isInMistakeBook = 1 THEN 1 ELSE 0 END) AS mistakeWords
+        FROM profiles pr
+        LEFT JOIN word_progress p ON p.profileId = pr.id
+        GROUP BY pr.id
+        ORDER BY pr.createdAt ASC, pr.id ASC
+        """
+    )
+    fun observeSummaries(): Flow<List<ProfileSummary>>
+
+    @Query("SELECT * FROM profiles WHERE id = :profileId LIMIT 1")
+    fun observeById(profileId: Long): Flow<UserProfileEntity?>
+
+    @Query("SELECT * FROM profiles ORDER BY createdAt ASC, id ASC")
+    suspend fun getAll(): List<UserProfileEntity>
+
+    @Query("SELECT * FROM profiles WHERE id = :profileId LIMIT 1")
+    suspend fun getById(profileId: Long): UserProfileEntity?
+
+    @Query("SELECT COUNT(*) FROM profiles")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(profile: UserProfileEntity): Long
+
+    @Update
+    suspend fun update(profile: UserProfileEntity)
+
+    @Query("UPDATE profiles SET activeWordbookId = :wordbookId WHERE id = :profileId")
+    suspend fun updateActiveWordbookId(profileId: Long, wordbookId: Long)
+
+    @Query("UPDATE profiles SET activeWordbookId = -1 WHERE activeWordbookId = :wordbookId")
+    suspend fun clearActiveWordbookForBook(wordbookId: Long)
+
+    @Query("DELETE FROM profiles WHERE id = :profileId")
+    suspend fun deleteById(profileId: Long)
+
+    @Query("DELETE FROM word_progress WHERE profileId = :profileId")
+    suspend fun deleteProgressForProfile(profileId: Long)
+
+    @Query("DELETE FROM study_logs WHERE profileId = :profileId")
+    suspend fun deleteLogsForProfile(profileId: Long)
+}
+
+@Dao
 interface WordbookDao {
     @Query(
         """
@@ -26,12 +81,12 @@ interface WordbookDao {
             SUM(CASE WHEN COALESCE(p.isInMistakeBook, 0) = 1 THEN 1 ELSE 0 END) AS mistakeWords
         FROM wordbooks wb
         LEFT JOIN words w ON w.wordbookId = wb.id
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         GROUP BY wb.id
         ORDER BY wb.isBuiltIn DESC, wb.createdAt ASC
         """
     )
-    fun observeSummaries(nowMillis: Long): Flow<List<WordbookSummary>>
+    fun observeSummaries(profileId: Long, nowMillis: Long): Flow<List<WordbookSummary>>
 
     @Query("SELECT * FROM wordbooks ORDER BY isBuiltIn DESC, createdAt ASC")
     suspend fun getAll(): List<WordbookEntity>
@@ -72,6 +127,9 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE wordbookId = :wordbookId")
     suspend fun getEntitiesInWordbook(wordbookId: Long): List<WordEntity>
 
+    @Query("SELECT * FROM words")
+    suspend fun getAllWordsForLookup(): List<WordEntity>
+
     @Query(
         """
         SELECT 
@@ -89,12 +147,12 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.wordbookId = :wordbookId
         ORDER BY w.word COLLATE NOCASE ASC
         """
     )
-    fun observeWordsInWordbook(wordbookId: Long): Flow<List<WordWithProgress>>
+    fun observeWordsInWordbook(wordbookId: Long, profileId: Long): Flow<List<WordWithProgress>>
 
     @Query(
         """
@@ -113,12 +171,12 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.wordbookId = :wordbookId
         ORDER BY w.id ASC
         """
     )
-    suspend fun getWordsInWordbook(wordbookId: Long): List<WordWithProgress>
+    suspend fun getWordsInWordbook(wordbookId: Long, profileId: Long): List<WordWithProgress>
 
     @Query(
         """
@@ -137,7 +195,7 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.wordbookId = :wordbookId
           AND COALESCE(p.status, 'NEW') != 'NEW'
           AND COALESCE(p.nextReviewAt, 0) <= :nowMillis
@@ -145,7 +203,7 @@ interface WordDao {
         LIMIT :limit
         """
     )
-    suspend fun getDueReviewWords(wordbookId: Long, nowMillis: Long, limit: Int): List<WordWithProgress>
+    suspend fun getDueReviewWords(wordbookId: Long, profileId: Long, nowMillis: Long, limit: Int): List<WordWithProgress>
 
     @Query(
         """
@@ -164,14 +222,14 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.wordbookId = :wordbookId
           AND COALESCE(p.status, 'NEW') = 'NEW'
         ORDER BY w.id ASC
         LIMIT :limit
         """
     )
-    suspend fun getNewWords(wordbookId: Long, limit: Int): List<WordWithProgress>
+    suspend fun getNewWords(wordbookId: Long, profileId: Long, limit: Int): List<WordWithProgress>
 
     @Query(
         """
@@ -190,14 +248,14 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.wordbookId = :wordbookId
           AND COALESCE(p.status, 'NEW') != 'NEW'
         ORDER BY COALESCE(p.lastReviewedAt, 0) ASC
         LIMIT :limit
         """
     )
-    suspend fun getLearnedWordsForExtraReview(wordbookId: Long, limit: Int): List<WordWithProgress>
+    suspend fun getLearnedWordsForExtraReview(wordbookId: Long, profileId: Long, limit: Int): List<WordWithProgress>
 
     @Query(
         """
@@ -230,12 +288,12 @@ interface WordDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        LEFT JOIN word_progress p ON p.wordId = w.id
+        LEFT JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE w.id = :wordId
         LIMIT 1
         """
     )
-    suspend fun getWordWithProgressById(wordId: Long): WordWithProgress?
+    suspend fun getWordWithProgressById(wordId: Long, profileId: Long): WordWithProgress?
 }
 
 @Dao
@@ -246,8 +304,8 @@ interface ProgressDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(progressList: List<WordProgressEntity>)
 
-    @Query("SELECT * FROM word_progress WHERE wordId = :wordId LIMIT 1")
-    suspend fun getByWordId(wordId: Long): WordProgressEntity?
+    @Query("SELECT * FROM word_progress WHERE profileId = :profileId AND wordId = :wordId LIMIT 1")
+    suspend fun getByWordId(profileId: Long, wordId: Long): WordProgressEntity?
 
     @Query(
         """
@@ -266,15 +324,15 @@ interface ProgressDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        INNER JOIN word_progress p ON p.wordId = w.id
+        INNER JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE p.isInMistakeBook = 1
         ORDER BY p.mistakeCount DESC, COALESCE(p.lastMistakeAt, 0) DESC
         """
     )
-    fun observeAllMistakes(): Flow<List<WordWithProgress>>
+    fun observeAllMistakes(profileId: Long): Flow<List<WordWithProgress>>
 
-    @Query("SELECT COUNT(*) FROM word_progress WHERE isInMistakeBook = 1")
-    fun observeMistakeCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM word_progress WHERE profileId = :profileId AND isInMistakeBook = 1")
+    fun observeMistakeCount(profileId: Long): Flow<Int>
 
     @Query(
         """
@@ -293,36 +351,36 @@ interface ProgressDao {
             wb.name AS wordbookName
         FROM words w
         INNER JOIN wordbooks wb ON wb.id = w.wordbookId
-        INNER JOIN word_progress p ON p.wordId = w.id
+        INNER JOIN word_progress p ON p.wordId = w.id AND p.profileId = :profileId
         WHERE p.isInMistakeBook = 1
           AND (:wordbookId IS NULL OR w.wordbookId = :wordbookId)
           AND (:minMistakes <= 1 OR p.mistakeCount >= :minMistakes)
         ORDER BY p.mistakeCount DESC, COALESCE(p.lastMistakeAt, 0) DESC
         """
     )
-    suspend fun getMistakeWords(wordbookId: Long?, minMistakes: Int): List<WordWithProgress>
+    suspend fun getMistakeWords(profileId: Long, wordbookId: Long?, minMistakes: Int): List<WordWithProgress>
 
     @Query(
         """
         UPDATE word_progress
         SET isInMistakeBook = 0,
             consecutiveCorrectInMistake = 0
-        WHERE wordId = :wordId
+        WHERE profileId = :profileId AND wordId = :wordId
         """
     )
-    suspend fun markGraduated(wordId: Long)
+    suspend fun markGraduated(profileId: Long, wordId: Long)
 }
 
 @Dao
 interface StudyLogDao {
-    @Query("SELECT * FROM study_logs WHERE dateKey = :dateKey LIMIT 1")
-    fun observeByDate(dateKey: String): Flow<StudyLogEntity?>
+    @Query("SELECT * FROM study_logs WHERE profileId = :profileId AND dateKey = :dateKey LIMIT 1")
+    fun observeByDate(profileId: Long, dateKey: String): Flow<StudyLogEntity?>
 
-    @Query("SELECT * FROM study_logs WHERE dateKey = :dateKey LIMIT 1")
-    suspend fun getByDate(dateKey: String): StudyLogEntity?
+    @Query("SELECT * FROM study_logs WHERE profileId = :profileId AND dateKey = :dateKey LIMIT 1")
+    suspend fun getByDate(profileId: Long, dateKey: String): StudyLogEntity?
 
-    @Query("SELECT * FROM study_logs WHERE dateKey >= :sinceDateKey ORDER BY dateKey ASC")
-    fun observeSince(sinceDateKey: String): Flow<List<StudyLogEntity>>
+    @Query("SELECT * FROM study_logs WHERE profileId = :profileId AND dateKey >= :sinceDateKey ORDER BY dateKey ASC")
+    fun observeSince(profileId: Long, sinceDateKey: String): Flow<List<StudyLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(log: StudyLogEntity)

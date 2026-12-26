@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Refresh
@@ -66,6 +67,8 @@ import com.suci.vocab.ui.StudyLaunchRequest
 import com.suci.vocab.ui.adaptive.LocalWindowLayoutClass
 import com.suci.vocab.ui.adaptive.WindowLayoutClass
 import com.suci.vocab.ui.components.CalmProgressBar
+import com.suci.vocab.ui.components.ProfileSwitcherDialog
+import com.suci.vocab.ui.components.ProfileSwitcherPill
 import com.suci.vocab.ui.components.SoftTag
 import com.suci.vocab.ui.components.SuCiCard
 import com.suci.vocab.ui.theme.LocalSuCiColors
@@ -81,9 +84,12 @@ fun HomeScreen(
     settings: UserSettings,
     onStartStudy: (StudyLaunchRequest) -> Unit,
     onOpenImport: () -> Unit,
+    onOpenPhotoScan: () -> Unit,
     onOpenMistakes: () -> Unit,
-    onOpenWordbooks: () -> Unit
+    onOpenWordbooks: () -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
+    val activeProfile by repository.observeActiveProfile().collectAsState(initial = null)
     val wordbooks by repository.observeWordbookSummaries().collectAsState(initial = emptyList())
     val todayLog by repository.observeTodayLog().collectAsState(initial = null)
     val logs7Days by repository.observeLast7DaysLogs().collectAsState(initial = emptyList())
@@ -91,7 +97,9 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val layoutClass = LocalWindowLayoutClass.current
 
-    val activeBook = wordbooks.firstOrNull { it.id == settings.activeWordbookId } ?: wordbooks.firstOrNull()
+    var showProfileDialog by remember { mutableStateOf(false) }
+    val activeBookId = activeProfile?.activeWordbookId?.takeIf { it > 0 } ?: settings.activeWordbookId
+    val activeBook = wordbooks.firstOrNull { it.id == activeBookId } ?: wordbooks.firstOrNull()
     val defaultReviewMode = StudyMode.fromCode(settings.defaultStudyMode)
 
     val horizontalPadding by animateDpAsState(
@@ -113,26 +121,52 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text(
-                    text = "素词",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "素词",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    ProfileSwitcherPill(
+                        profileName = activeProfile?.name ?: "默认用户",
+                        onClick = { showProfileDialog = true }
+                    )
+                }
                 Text(
                     text = todayGreeting(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onOpenImport) {
-                Icon(
-                    imageVector = Icons.Outlined.FileUpload,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("导入词库")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onOpenPhotoScan,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CameraAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("拍照提词")
+                }
+                TextButton(
+                    onClick = onOpenImport,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.FileUpload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("导入")
+                }
             }
         }
 
@@ -280,6 +314,15 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (showProfileDialog) {
+        ProfileSwitcherDialog(
+            repository = repository,
+            activeProfileId = activeProfile?.id ?: settings.activeProfileId,
+            onDismiss = { showProfileDialog = false },
+            onShowMessage = onShowMessage
+        )
     }
 }
 

@@ -1,7 +1,7 @@
 import { Puzzle, RefreshCw, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MatchPairItem, buildMatchRound, formatConciseMeaning, shuffleArray } from '../domain/funStudyHelpers';
-import { getMistakeWords, getWordsWithProgress } from '../domain/store';
+import { getActiveProfile, getMistakeWords, getWordsWithProgress } from '../domain/store';
 import { AppDatabaseState, RecallRating, WordWithProgress, WordbookSummary } from '../domain/types';
 
 interface MatchViewProps {
@@ -17,8 +17,9 @@ interface AnchorPoint {
 }
 
 export function MatchView({ state, wordbooks, onPronounce, onRecordReview }: MatchViewProps) {
+  const activeProfile = getActiveProfile(state);
   const defaultBookId =
-    wordbooks.find((b) => b.id === state.settings.activeWordbookId)?.id ?? wordbooks[0]?.id ?? null;
+    wordbooks.find((b) => b.id === activeProfile.activeWordbookId)?.id ?? wordbooks[0]?.id ?? null;
 
   const [selectedBookId, setSelectedBookId] = useState<number | null>(defaultBookId);
   const [onlyMistakes, setOnlyMistakes] = useState(false);
@@ -46,13 +47,23 @@ export function MatchView({ state, wordbooks, onPronounce, onRecordReview }: Mat
     if (selectedBookId === null && defaultBookId !== null) setSelectedBookId(defaultBookId);
   }, [defaultBookId, selectedBookId]);
 
+  useEffect(() => {
+    setMatchedIds([]);
+    setMissedIds([]);
+    setSelectedLeft(null);
+    setSelectedRight(null);
+    setWrongPair(null);
+    setCombo(0);
+    setRoundSeq((s) => s + 1);
+  }, [state.activeProfileId]);
+
   const pool = useMemo(() => {
     const source = onlyMistakes
       ? getMistakeWords(state, selectedBookId, 1)
       : getWordsWithProgress(state, selectedBookId);
     return shuffleArray(source);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onlyMistakes, selectedBookId, roundSeq, state.words.length]);
+  }, [onlyMistakes, selectedBookId, roundSeq, state.words.length, state.activeProfileId]);
 
   const roundWords = useMemo(() => pool.slice(0, Math.min(pairCount, pool.length)), [pool, pairCount]);
   const cardById = useMemo(() => new Map(roundWords.map((w) => [w.word.id, w])), [roundWords]);

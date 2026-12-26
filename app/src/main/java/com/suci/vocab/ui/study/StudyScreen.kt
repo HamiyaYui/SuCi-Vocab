@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -115,6 +116,7 @@ fun StudyScreen(
     val scope = rememberCoroutineScope()
     val layoutClass = LocalWindowLayoutClass.current
     val semantic = LocalSuCiColors.current
+    val activeProfile by repository.observeActiveProfile().collectAsState(initial = null)
     val isNewLearnMode = request.sessionType == SessionType.NEW_LEARN
     val isMistakeDrill = request.sessionType == SessionType.MISTAKE_DRILL
 
@@ -319,8 +321,9 @@ fun StudyScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val displayDone = currentIndex.coerceAtMost(queue.size)
+                val studentPrefix = activeProfile?.name?.let { "$it · " }.orEmpty()
                 Text(
-                    text = if (isCompleted) "${request.title} · 已完成" else "${request.title} · $displayDone / ${queue.size}",
+                    text = if (isCompleted) "$studentPrefix${request.title} · 已完成" else "$studentPrefix${request.title} · $displayDone / ${queue.size}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

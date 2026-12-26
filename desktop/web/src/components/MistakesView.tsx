@@ -1,8 +1,8 @@
-import { CheckCircle2, Download, RefreshCw, Volume2 } from 'lucide-react';
+import { Camera, CheckCircle2, ChevronDown, Download, RefreshCw, User, Volume2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { hostBridge } from '../bridge/hostBridge';
 import { buildCsvExport } from '../domain/importer';
-import { getMistakeWords } from '../domain/store';
+import { getActiveProfile, getMistakeWords } from '../domain/store';
 import {
   ALL_STUDY_MODES,
   AppDatabaseState,
@@ -18,6 +18,8 @@ interface MistakesViewProps {
   onStartStudy: (req: StudyLaunchRequest) => void;
   onMarkGraduated: (wordId: number) => void;
   onPronounce: (word: string) => void;
+  onOpenProfiles: () => void;
+  onOpenPhotoScan: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -27,8 +29,11 @@ export function MistakesView({
   onStartStudy,
   onMarkGraduated,
   onPronounce,
+  onOpenProfiles,
+  onOpenPhotoScan,
   onToast,
 }: MistakesViewProps) {
+  const activeProfile = getActiveProfile(state);
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
   const [onlyHighFreq, setOnlyHighFreq] = useState(false);
   const [sortBy, setSortBy] = useState<'FREQ' | 'RECENT'>('FREQ');
@@ -49,21 +54,35 @@ export function MistakesView({
   }, [allMistakes, selectedBookId, onlyHighFreq, sortBy]);
 
   const exportCsv = async () => {
-    const ok = await hostBridge.saveCsvFile('素词错题本.csv', buildCsvExport(allMistakes, true));
+    const safeName = activeProfile.name.replace(/[\\/:*?"<>|]/g, '_');
+    const ok = await hostBridge.saveCsvFile(`素词错题本-${safeName}.csv`, buildCsvExport(allMistakes, true));
     if (ok) onToast('错题本已导出为 CSV');
   };
 
   return (
     <div className="split-layout page-fade">
       <div className="split-left">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 className="page-title" style={{ fontSize: 24 }}>错题本</h2>
-          {allMistakes.length > 0 && (
-            <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={exportCsv}>
-              <Download size={15} />
-              导出
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <h2 className="page-title" style={{ fontSize: 24 }}>错题本</h2>
+            <button className="profile-pill" onClick={onOpenProfiles} title="切换或管理学生档案">
+              <User size={13} />
+              <span>{activeProfile.name}</span>
+              <ChevronDown size={13} />
             </button>
-          )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={onOpenPhotoScan}>
+              <Camera size={15} />
+              识图
+            </button>
+            {allMistakes.length > 0 && (
+              <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={exportCsv}>
+                <Download size={15} />
+                导出
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="card" style={{ padding: 18 }}>

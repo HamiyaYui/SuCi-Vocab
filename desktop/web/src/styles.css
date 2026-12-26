@@ -979,6 +979,116 @@ select {
   background: var(--surface-variant);
 }
 
+/* Multi-user / Student Profiles */
+.sidebar-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--primary-container) 45%, var(--surface));
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-profile-btn:hover {
+  background: var(--primary-container);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+
+.sidebar-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-profile-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-profile-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.profile-pill:hover {
+  opacity: 0.88;
+}
+
+.profile-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--surface-variant);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.profile-avatar.sm {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.profile-avatar.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-variant) 45%, var(--surface));
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-row:hover {
+  background: var(--surface-variant);
+}
+
+.profile-row.active {
+  background: color-mix(in srgb, var(--primary-container) 65%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+
 @media (max-width: 960px) {
   .sidebar {
     width: 82px;
@@ -986,8 +1096,14 @@ select {
   }
   .brand {
     justify-content: center;
-    padding: 4px 0 18px;
+    padding: 4px 0 14px;
   }
+  .sidebar-profile-btn {
+    justify-content: center;
+    padding: 7px 0;
+  }
+  .sidebar-profile-meta,
+  .sidebar-profile-icon,
   .brand-text,
   .sidebar-footer,
   .nav-label {

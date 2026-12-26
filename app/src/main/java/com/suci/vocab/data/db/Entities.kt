@@ -75,9 +75,36 @@ data class WordEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "profiles")
+data class UserProfileEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val note: String = "",
+    val activeWordbookId: Long = -1L,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class ProfileSummary(
+    val id: Long,
+    val name: String,
+    val note: String,
+    val activeWordbookId: Long,
+    val createdAt: Long,
+    val learnedWords: Int,
+    val masteredWords: Int,
+    val mistakeWords: Int
+)
+
 @Entity(
     tableName = "word_progress",
+    primaryKeys = ["profileId", "wordId"],
     foreignKeys = [
+        ForeignKey(
+            entity = UserProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE
+        ),
         ForeignKey(
             entity = WordEntity::class,
             parentColumns = ["id"],
@@ -86,13 +113,15 @@ data class WordEntity(
         )
     ],
     indices = [
-        Index(value = ["status"]),
-        Index(value = ["isInMistakeBook"]),
-        Index(value = ["nextReviewAt"])
+        Index(value = ["wordId"]),
+        Index(value = ["profileId", "status"]),
+        Index(value = ["profileId", "isInMistakeBook"]),
+        Index(value = ["profileId", "nextReviewAt"])
     ]
 )
 data class WordProgressEntity(
-    @PrimaryKey val wordId: Long,
+    val profileId: Long = 1L,
+    val wordId: Long,
     val status: String = MasteryStatus.NEW.name,
     val easeFactor: Double = 2.5,
     val intervalDays: Int = 0,
@@ -105,9 +134,21 @@ data class WordProgressEntity(
     val lastMistakeAt: Long? = null
 )
 
-@Entity(tableName = "study_logs")
+@Entity(
+    tableName = "study_logs",
+    primaryKeys = ["profileId", "dateKey"],
+    foreignKeys = [
+        ForeignKey(
+            entity = UserProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
 data class StudyLogEntity(
-    @PrimaryKey val dateKey: String,
+    val profileId: Long = 1L,
+    val dateKey: String,
     val newWordsCount: Int = 0,
     val reviewedWordsCount: Int = 0,
     val mistakeReviewedCount: Int = 0
@@ -130,7 +171,8 @@ data class WordWithProgress(
     val masteryStatus: MasteryStatus
         get() = MasteryStatus.fromCode(status)
 
-    fun toProgressEntity(): WordProgressEntity = WordProgressEntity(
+    fun toProgressEntity(profileId: Long = 1L): WordProgressEntity = WordProgressEntity(
+        profileId = profileId,
         wordId = word.id,
         status = status,
         easeFactor = easeFactor,

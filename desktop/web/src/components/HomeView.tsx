@@ -1,5 +1,6 @@
-import { ArrowRight, Book, ChevronDown, RefreshCw, Upload } from 'lucide-react';
+import { ArrowRight, Book, Camera, ChevronDown, RefreshCw, Upload, User } from 'lucide-react';
 import { useState } from 'react';
+import { getActiveProfile, getActiveStudyLogs } from '../domain/store';
 import {
   AppDatabaseState,
   CATEGORY_LABELS,
@@ -17,7 +18,9 @@ interface HomeViewProps {
   onSelectActiveBook: (bookId: number) => void;
   onStartStudy: (req: StudyLaunchRequest) => void;
   onOpenImport: () => void;
+  onOpenPhotoScan: () => void;
   onOpenWordbooks: () => void;
+  onOpenProfiles: () => void;
 }
 
 function todayGreeting(): string {
@@ -36,11 +39,15 @@ export function HomeView({
   onSelectActiveBook,
   onStartStudy,
   onOpenImport,
+  onOpenPhotoScan,
   onOpenWordbooks,
+  onOpenProfiles,
 }: HomeViewProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const todayLog = state.studyLogs[todayDateKey()];
+  const activeProfile = getActiveProfile(state);
+  const studyLogs = getActiveStudyLogs(state);
+  const todayLog = studyLogs[todayDateKey()];
   const learnedNewToday = todayLog?.newWordsCount ?? 0;
   const reviewedToday = (todayLog?.reviewedWordsCount ?? 0) + (todayLog?.mistakeReviewedCount ?? 0);
   const remainingNew = Math.min(
@@ -55,7 +62,7 @@ export function HomeView({
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
     const key = todayDateKey(d);
-    const entry = state.studyLogs[key];
+    const entry = studyLogs[key];
     const total =
       (entry?.newWordsCount ?? 0) +
       (entry?.reviewedWordsCount ?? 0) +
@@ -70,13 +77,26 @@ export function HomeView({
     <div className="page-container page-fade">
       <div className="page-header">
         <div>
-          <h2 className="page-title">素词</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="page-title">素词</h2>
+            <button className="profile-pill" onClick={onOpenProfiles} title="切换或管理学生档案">
+              <User size={13} />
+              <span>{activeProfile.name}</span>
+              <ChevronDown size={13} />
+            </button>
+          </div>
           <p className="page-subtitle">{todayGreeting()}</p>
         </div>
-        <button className="btn btn-outline" onClick={onOpenImport}>
-          <Upload size={16} />
-          导入词库
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-outline" onClick={onOpenPhotoScan}>
+            <Camera size={16} />
+            识图提词
+          </button>
+          <button className="btn btn-outline" onClick={onOpenImport}>
+            <Upload size={16} />
+            导入词库
+          </button>
+        </div>
       </div>
 
       <div className="home-grid">

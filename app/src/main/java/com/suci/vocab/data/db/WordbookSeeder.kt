@@ -38,12 +38,23 @@ class WordbookSeeder(
     )
 
     suspend fun seedIfNeeded() {
+        val profileDao = database.profileDao()
         val wordbookDao = database.wordbookDao()
         val wordDao = database.wordDao()
-        val progressDao = database.progressDao()
 
         val now = System.currentTimeMillis()
         database.withTransaction {
+            if (profileDao.count() == 0) {
+                profileDao.insert(
+                    UserProfileEntity(
+                        id = 1L,
+                        name = "默认用户",
+                        note = "",
+                        activeWordbookId = -1L,
+                        createdAt = now
+                    )
+                )
+            }
             assetFiles.forEachIndexed { index, path ->
                 val raw = context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val asset = json.decodeFromString<BuiltInWordbookAsset>(raw)
@@ -72,8 +83,7 @@ class WordbookSeeder(
                         createdAt = now + wIndex
                     )
                 }
-                val insertedIds = wordDao.insertAll(wordEntities)
-                progressDao.insertAllIgnore(insertedIds.map { WordProgressEntity(wordId = it) })
+                wordDao.insertAll(wordEntities)
             }
         }
     }

@@ -34,10 +34,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.suci.vocab.AppMetadata
 import com.suci.vocab.audio.WordTtsManager
@@ -59,6 +62,8 @@ import com.suci.vocab.data.repository.VocabRepository
 import com.suci.vocab.data.update.GitHubUpdateChecker
 import com.suci.vocab.data.update.UpdateCheckResult
 import com.suci.vocab.domain.StudyMode
+import com.suci.vocab.domain.photoscan.AI_VISION_PRESETS
+import com.suci.vocab.ui.components.ProfileSwitcherDialog
 import com.suci.vocab.ui.components.SoftTag
 import com.suci.vocab.ui.components.SuCiCard
 import com.suci.vocab.ui.theme.LocalSuCiColors
@@ -76,9 +81,17 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val semantic = LocalSuCiColors.current
+    val profiles by repository.observeProfileSummaries().collectAsState(initial = emptyList())
+    val activeProfile = profiles.firstOrNull { it.id == settings.activeProfileId } ?: profiles.firstOrNull()
 
+    var showProfileDialog by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<UpdateCheckResult.UpdateAvailable?>(null) }
+
+    var aiPreset by remember(settings.aiProviderPreset) { mutableStateOf(settings.aiProviderPreset) }
+    var aiBaseUrl by remember(settings.aiBaseUrl) { mutableStateOf(settings.aiBaseUrl) }
+    var aiModel by remember(settings.aiModel) { mutableStateOf(settings.aiModel) }
+    var aiApiKey by remember(settings.aiApiKey) { mutableStateOf(settings.aiApiKey) }
 
     Box(
         modifier = Modifier
@@ -98,6 +111,62 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
+
+            // Multi-user / Student Profiles Card
+            SuCiCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "多用户 / 学生档案",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "当前：${activeProfile?.name ?: "默认用户"}（共 ${profiles.size.coerceAtLeast(1)} 人）· 共享词库，进度与错题本完全独立",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (profiles.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        profiles.forEach { p ->
+                            FilterChip(
+                                selected = p.id == (activeProfile?.id ?: settings.activeProfileId),
+                                onClick = {
+                                    if (p.id != activeProfile?.id) {
+                                        scope.launch {
+                                            repository.switchProfile(p.id)
+                                            onShowMessage("已切换至「${p.name}」")
+                                        }
+                                    }
+                                },
+                                label = { Text(p.name) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showProfileDialog = true },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("管理档案 / 新建学生")
+                }
+            }
 
             // Study Plan Card
             SuCiCard(modifier = Modifier.fillMaxWidth()) {
@@ -169,6 +238,75 @@ fun SettingsScreen(
                             )
                         )
                     }
+                }
+            }
+
+            // AI Vision Photo Scan Card
+            SuCiCard(modifier = Modifier.fillMaxWidth()) {
+                Text("拍照提词 · AI 视觉模型配置", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "API Key 仅保存在本地设备。配置后可精准识别红笔手写笔记与圈画错词；未配置时也可随时使用「离线红笔圈词」。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AI_VISION_PRESETS.forEach { p ->
+                        FilterChip(
+                            selected = aiPreset == p.id,
+                            onClick = {
+                                aiPreset = p.id
+                                if (p.baseUrl.isNotEmpty()) aiBaseUrl = p.baseUrl
+                                if (p.defaultModel.isNotEmpty()) aiModel = p.defaultModel
+                            },
+                            label = { Text(p.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = aiBaseUrl,
+                    onValueChange = { aiBaseUrl = it },
+                    label = { Text("API Base URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = aiModel,
+                    onValueChange = { aiModel = it },
+                    label = { Text("视觉模型名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = aiApiKey,
+                    onValueChange = { aiApiKey = it },
+                    label = { Text("API Key") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            repository.saveAiVisionConfig(aiPreset, aiBaseUrl, aiModel, aiApiKey)
+                            onShowMessage("AI 视觉模型配置已保存")
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("保存 AI 配置")
                 }
             }
 
@@ -358,6 +496,15 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(20.dp))
         }
+    }
+
+    if (showProfileDialog) {
+        ProfileSwitcherDialog(
+            repository = repository,
+            activeProfileId = activeProfile?.id ?: settings.activeProfileId,
+            onDismiss = { showProfileDialog = false },
+            onShowMessage = onShowMessage
+        )
     }
 
     availableUpdate?.let { update ->

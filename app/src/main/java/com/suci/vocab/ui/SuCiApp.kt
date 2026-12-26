@@ -82,6 +82,7 @@ import com.suci.vocab.ui.home.HomeScreen
 import com.suci.vocab.ui.importer.ImportScreen
 import com.suci.vocab.ui.match.MatchGameScreen
 import com.suci.vocab.ui.mistakes.MistakesScreen
+import com.suci.vocab.ui.photoscan.PhotoScanScreen
 import com.suci.vocab.ui.settings.SettingsScreen
 import com.suci.vocab.ui.study.StudyScreen
 import com.suci.vocab.ui.theme.LocalSuCiColors
@@ -112,6 +113,7 @@ data class StudyLaunchRequest(
 private sealed interface OverlayRoute {
     data class Study(val request: StudyLaunchRequest) : OverlayRoute
     data object Import : OverlayRoute
+    data object PhotoScan : OverlayRoute
 }
 
 @Composable
@@ -224,6 +226,22 @@ fun SuCiApp(app: SuCiApplication) {
                                                 }
                                             )
                                         }
+
+                                        OverlayRoute.PhotoScan -> {
+                                            PhotoScanScreen(
+                                                repository = app.repository,
+                                                ttsManager = app.ttsManager,
+                                                settings = settings,
+                                                onBack = { overlayRoute = null },
+                                                onImportSuccess = { targetBookId, summary ->
+                                                    overlayRoute = null
+                                                    wordbookPreselectId = targetBookId
+                                                    currentTab = MainTab.MISTAKES
+                                                    showMessage(summary)
+                                                },
+                                                onShowMessage = showMessage
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -285,6 +303,7 @@ fun SuCiApp(app: SuCiApplication) {
                                             onClearPreselect = { wordbookPreselectId = null },
                                             onStartStudy = { overlayRoute = OverlayRoute.Study(it) },
                                             onOpenImport = { overlayRoute = OverlayRoute.Import },
+                                            onOpenPhotoScan = { overlayRoute = OverlayRoute.PhotoScan },
                                             onNavigateTab = { currentTab = it },
                                             onShowMessage = showMessage
                                         )
@@ -382,6 +401,7 @@ fun SuCiApp(app: SuCiApplication) {
                                                     onClearPreselect = { wordbookPreselectId = null },
                                                     onStartStudy = { overlayRoute = OverlayRoute.Study(it) },
                                                     onOpenImport = { overlayRoute = OverlayRoute.Import },
+                                                    onOpenPhotoScan = { overlayRoute = OverlayRoute.PhotoScan },
                                                     onNavigateTab = { currentTab = it },
                                                     onShowMessage = showMessage
                                                 )
@@ -436,6 +456,7 @@ private fun MainTabContent(
     onClearPreselect: () -> Unit,
     onStartStudy: (StudyLaunchRequest) -> Unit,
     onOpenImport: () -> Unit,
+    onOpenPhotoScan: () -> Unit,
     onNavigateTab: (MainTab) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
@@ -450,8 +471,10 @@ private fun MainTabContent(
                 settings = settings,
                 onStartStudy = onStartStudy,
                 onOpenImport = onOpenImport,
+                onOpenPhotoScan = onOpenPhotoScan,
                 onOpenMistakes = { onNavigateTab(MainTab.MISTAKES) },
-                onOpenWordbooks = { onNavigateTab(MainTab.WORDBOOK) }
+                onOpenWordbooks = { onNavigateTab(MainTab.WORDBOOK) },
+                onShowMessage = onShowMessage
             )
 
             MainTab.MATCH -> MatchGameScreen(
@@ -477,6 +500,7 @@ private fun MainTabContent(
                 ttsManager = app.ttsManager,
                 settings = settings,
                 onStartStudy = onStartStudy,
+                onOpenPhotoScan = onOpenPhotoScan,
                 onShowMessage = onShowMessage
             )
 

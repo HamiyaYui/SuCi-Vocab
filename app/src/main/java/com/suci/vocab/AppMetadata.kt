@@ -2,7 +2,7 @@ package com.suci.vocab
 
 object AppMetadata {
     const val APP_NAME = "素词"
-    const val APP_VERSION = "1.2.0"
+    const val APP_VERSION = "1.4.0"
     const val DEVELOPER_NAME = "HamiyaYui / 羽宫昀熠"
     const val DEVELOPER_BILIBILI_NAME = "羽宫昀熠"
     const val DEVELOPER_GITHUB_NAME = "HamiyaYui"

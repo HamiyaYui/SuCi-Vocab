@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronDown, Edit3, Lightbulb, Volume2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createScrambledTiles, extractTargetLetters, pickMixedExerciseMode } from '../domain/funStudyHelpers';
-import { getDistractorMeanings, getSessionWords } from '../domain/store';
+import { getActiveProfile, getDistractorMeanings, getSessionWords } from '../domain/store';
 import {
   ALL_STUDY_MODES,
   AppDatabaseState,
@@ -288,7 +288,12 @@ export function StudyView({
 
         <div style={{ flex: 1 }}>
           <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>
-            {isCompleted ? `${request.title} · 已完成` : `${request.title} · ${displayDone} / ${queue.length}`}
+            {(() => {
+              const stu = getActiveProfile(state).name;
+              return isCompleted
+                ? `${stu} · ${request.title} · 已完成`
+                : `${stu} · ${request.title} · ${displayDone} / ${queue.length}`;
+            })()}
           </div>
           <div className="progress-track" style={{ height: 5 }}>
             <div className="progress-fill" style={{ width: `${queue.length === 0 ? 0 : (displayDone / queue.length) * 100}%` }} />

@@ -50,7 +50,9 @@ public sealed class DataStoreService
                 state = CreateEmptyState();
             }
 
-            if (SeedBuiltInWordbooks(state))
+            var migrated = MigrateStateIfNeeded(state);
+            var seeded = SeedBuiltInWordbooks(state);
+            if (migrated || seeded)
             {
                 SaveStateUnlocked(state);
             }
@@ -75,29 +77,177 @@ public sealed class DataStoreService
         File.Move(tmp, DataFilePath, overwrite: true);
     }
 
-    private static JsonObject CreateEmptyState() => new()
+    private static JsonObject CreateEmptyState()
     {
-        ["version"] = 1,
-        ["nextWordbookId"] = 1L,
-        ["nextWordId"] = 1L,
-        ["wordbooks"] = new JsonArray(),
-        ["words"] = new JsonArray(),
-        ["progress"] = new JsonObject(),
-        ["studyLogs"] = new JsonObject(),
-        ["settings"] = new JsonObject
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        return new JsonObject
         {
-            ["activeWordbookId"] = -1,
-            ["dailyNewTarget"] = 20,
-            ["dailyReviewLimit"] = 60,
-            ["mistakeGraduationStreak"] = 3,
-            ["defaultStudyMode"] = "MIXED",
-            ["autoPronounce"] = true,
-            ["preferOnlineAudio"] = true,
-            ["ttsAccent"] = "US",
-            ["themeMode"] = "SYSTEM",
-            ["showPhoneticOnFront"] = true,
-        },
-    };
+            ["version"] = 2,
+            ["nextWordbookId"] = 1L,
+            ["nextWordId"] = 1L,
+            ["nextProfileId"] = 2L,
+            ["activeProfileId"] = 1L,
+            ["profiles"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["id"] = 1L,
+                    ["name"] = "默认用户",
+                    ["note"] = "",
+                    ["activeWordbookId"] = -1L,
+                    ["createdAt"] = now,
+                },
+            },
+            ["wordbooks"] = new JsonArray(),
+            ["words"] = new JsonArray(),
+            ["progressByProfile"] = new JsonObject
+            {
+                ["1"] = new JsonObject(),
+            },
+            ["studyLogsByProfile"] = new JsonObject
+            {
+                ["1"] = new JsonObject(),
+            },
+            ["settings"] = new JsonObject
+            {
+                ["activeWordbookId"] = -1L,
+                ["dailyNewTarget"] = 20,
+                ["dailyReviewLimit"] = 60,
+                ["mistakeGraduationStreak"] = 3,
+                ["defaultStudyMode"] = "MIXED",
+                ["autoPronounce"] = true,
+                ["preferOnlineAudio"] = true,
+                ["ttsAccent"] = "US",
+                ["themeMode"] = "SYSTEM",
+                ["showPhoneticOnFront"] = true,
+            },
+        };
+    }
+
+    private static bool MigrateStateIfNeeded(JsonObject state)
+    {
+        var changed = false;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var settings = state["settings"] as JsonObject ?? new JsonObject();
+        state["settings"] = settings;
+
+        if (ReadLong(state["version"], 1L) < 2L)
+        {
+            state["version"] = 2;
+            changed = true;
+        }
+
+        if (state["profiles"] is not JsonArray profiles || profiles.Count == 0)
+        {
+            var legacyActiveBookId = ReadLong(settings["activeWordbookId"], -1L);
+            profiles = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["id"] = 1L,
+                    ["name"] = "默认用户",
+                    ["note"] = "",
+                    ["activeWordbookId"] = legacyActiveBookId,
+                    ["createdAt"] = now,
+                },
+            };
+            state["profiles"] = profiles;
+            changed = true;
+        }
+
+        var profileIds = new List<long>();
+        var maxProfileId = 0L;
+        foreach (var node in profiles)
+        {
+            if (node is not JsonObject pObj) continue;
+            var pid = ReadLong(pObj["id"], 0L);
+            if (pid <= 0L)
+            {
+                pid = maxProfileId + 1L;
+                pObj["id"] = pid;
+                changed = true;
+            }
+            profileIds.Add(pid);
+            if (pid > maxProfileId) maxProfileId = pid;
+        }
+
+        var nextProfileId = ReadLong(state["nextProfileId"], 1L);
+        if (nextProfileId <= maxProfileId)
+        {
+            state["nextProfileId"] = maxProfileId + 1L;
+            changed = true;
+        }
+
+        var activeProfileId = ReadLong(state["activeProfileId"], 0L);
+        if (!profileIds.Contains(activeProfileId))
+        {
+            activeProfileId = profileIds[0];
+            state["activeProfileId"] = activeProfileId;
+            changed = true;
+        }
+
+        var firstProfileKey = profileIds[0].ToString();
+
+        if (state["progressByProfile"] is not JsonObject progressByProfile)
+        {
+            progressByProfile = new JsonObject();
+            if (state["progress"] is JsonObject legacyProgress)
+            {
+                progressByProfile[firstProfileKey] = legacyProgress.DeepClone();
+                state.Remove("progress");
+            }
+            state["progressByProfile"] = progressByProfile;
+            changed = true;
+        }
+        else if (state.ContainsKey("progress"))
+        {
+            if (state["progress"] is JsonObject legacyProgress &&
+                legacyProgress.Count > 0 &&
+                (progressByProfile[firstProfileKey] is not JsonObject existingFirst || existingFirst.Count == 0))
+            {
+                progressByProfile[firstProfileKey] = legacyProgress.DeepClone();
+            }
+            state.Remove("progress");
+            changed = true;
+        }
+
+        if (state["studyLogsByProfile"] is not JsonObject studyLogsByProfile)
+        {
+            studyLogsByProfile = new JsonObject();
+            if (state["studyLogs"] is JsonObject legacyLogs)
+            {
+                studyLogsByProfile[firstProfileKey] = legacyLogs.DeepClone();
+                state.Remove("studyLogs");
+            }
+            state["studyLogsByProfile"] = studyLogsByProfile;
+            changed = true;
+        }
+        else if (state.ContainsKey("studyLogs"))
+        {
+            if (state["studyLogs"] is JsonObject legacyLogs &&
+                legacyLogs.Count > 0 &&
+                (studyLogsByProfile[firstProfileKey] is not JsonObject existingFirstLogs || existingFirstLogs.Count == 0))
+            {
+                studyLogsByProfile[firstProfileKey] = legacyLogs.DeepClone();
+            }
+            state.Remove("studyLogs");
+            changed = true;
+        }
+
+        var activeKey = activeProfileId.ToString();
+        if (progressByProfile[activeKey] is not JsonObject)
+        {
+            progressByProfile[activeKey] = new JsonObject();
+            changed = true;
+        }
+        if (studyLogsByProfile[activeKey] is not JsonObject)
+        {
+            studyLogsByProfile[activeKey] = new JsonObject();
+            changed = true;
+        }
+
+        return changed;
+    }
 
     private static bool SeedBuiltInWordbooks(JsonObject state)
     {
@@ -105,8 +255,6 @@ public sealed class DataStoreService
         state["wordbooks"] = wordbooks;
         var words = state["words"] as JsonArray ?? [];
         state["words"] = words;
-        var progress = state["progress"] as JsonObject ?? [];
-        state["progress"] = progress;
 
         var existingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var node in wordbooks)
@@ -169,21 +317,6 @@ public sealed class DataStoreService
                         ["note"] = "",
                         ["createdAt"] = now + wIndex++,
                     });
-
-                    progress[wordId.ToString()] = new JsonObject
-                    {
-                        ["wordId"] = wordId,
-                        ["status"] = "NEW",
-                        ["easeFactor"] = 2.5,
-                        ["intervalDays"] = 0,
-                        ["repetitions"] = 0,
-                        ["nextReviewAt"] = 0,
-                        ["lastReviewedAt"] = null,
-                        ["mistakeCount"] = 0,
-                        ["consecutiveCorrectInMistake"] = 0,
-                        ["isInMistakeBook"] = false,
-                        ["lastMistakeAt"] = null,
-                    };
                 }
             }
 

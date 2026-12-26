@@ -1,10 +1,12 @@
 import { ExternalLink, PlayCircle, User } from 'lucide-react';
 import { useState } from 'react';
 import { UpdateCheckResponse, hostBridge } from '../bridge/hostBridge';
+import { AI_VISION_PRESETS } from '../domain/photoScan';
 import {
   ACCENT_LABELS,
   ALL_STUDY_MODES,
   AppMetadata,
+  ProfileSummary,
   STUDY_MODE_LABELS,
   THEME_LABELS,
   ThemeMode,
@@ -14,12 +16,30 @@ import {
 
 interface SettingsViewProps {
   settings: UserSettings;
+  profiles: ProfileSummary[];
+  activeProfileId: number;
+  onSwitchProfile: (profileId: number) => void;
+  onOpenProfiles: () => void;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onPronounce: (word: string) => void;
   onToast: (msg: string) => void;
 }
 
-export function SettingsView({ settings, onUpdateSettings, onPronounce, onToast }: SettingsViewProps) {
+export function SettingsView({
+  settings,
+  profiles,
+  activeProfileId,
+  onSwitchProfile,
+  onOpenProfiles,
+  onUpdateSettings,
+  onPronounce,
+  onToast,
+}: SettingsViewProps) {
+  const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
+  const [aiPreset, setAiPreset] = useState(settings.aiProviderPreset ?? 'ZHIPU');
+  const [aiBaseUrl, setAiBaseUrl] = useState(settings.aiBaseUrl ?? 'https://open.bigmodel.cn/api/paas/v4');
+  const [aiModel, setAiModel] = useState(settings.aiModel ?? 'glm-4v-flash');
+  const [aiApiKey, setAiApiKey] = useState(settings.aiApiKey ?? '');
   const [checking, setChecking] = useState(false);
   const [updateModal, setUpdateModal] = useState<Extract<UpdateCheckResponse, { status: 'updateAvailable' }> | null>(null);
 
@@ -42,6 +62,28 @@ export function SettingsView({ settings, onUpdateSettings, onPronounce, onToast 
       <h2 className="page-title" style={{ marginBottom: 20 }}>设置</h2>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* Multi-user / Student Profiles */}
+        <div className="card">
+          <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>多用户 / 学生档案管理</h3>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12 }}>
+            当前：{activeProfile?.name ?? '默认用户'}（共 {profiles.length} 人）· 所有学生共享词库，进度与错题本完全独立
+          </div>
+          <div className="chip-row" style={{ marginBottom: 12 }}>
+            {profiles.map((p) => (
+              <button
+                key={p.id}
+                className={`chip ${p.id === activeProfileId ? 'selected' : ''}`}
+                onClick={() => p.id !== activeProfileId && onSwitchProfile(p.id)}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <button className="btn btn-outline" onClick={onOpenProfiles}>
+            管理档案 / 新建学生
+          </button>
+        </div>
+
         {/* Study plan */}
         <div className="card">
           <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>学习计划</h3>
@@ -91,6 +133,48 @@ export function SettingsView({ settings, onUpdateSettings, onPronounce, onToast 
               </button>
             ))}
           </div>
+        </div>
+
+        {/* AI Vision Photo Scan Config */}
+        <div className="card">
+          <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>识图提词 · AI 视觉模型配置</h3>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12 }}>
+            API Key 仅保存在本地设备。配置后可精准识别红笔手写笔记与圈画错词；未配置时也可随时使用「离线红笔圈词」。
+          </div>
+          <div className="chip-row" style={{ marginBottom: 10 }}>
+            {AI_VISION_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                className={`chip ${aiPreset === p.id ? 'selected' : ''}`}
+                onClick={() => {
+                  setAiPreset(p.id);
+                  if (p.baseUrl) setAiBaseUrl(p.baseUrl);
+                  if (p.defaultModel) setAiModel(p.defaultModel);
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+            <input className="input" placeholder="API Base URL" value={aiBaseUrl} onChange={(e) => setAiBaseUrl(e.target.value)} />
+            <input className="input" placeholder="视觉模型名称" value={aiModel} onChange={(e) => setAiModel(e.target.value)} />
+            <input className="input" type="password" placeholder="API Key（仅存本机）" value={aiApiKey} onChange={(e) => setAiApiKey(e.target.value)} />
+          </div>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              onUpdateSettings({
+                aiProviderPreset: aiPreset,
+                aiBaseUrl: aiBaseUrl.trim(),
+                aiModel: aiModel.trim(),
+                aiApiKey: aiApiKey.trim(),
+              });
+              onToast('AI 视觉模型配置已保存');
+            }}
+          >
+            保存 AI 配置
+          </button>
         </div>
 
         {/* Pronunciation & display */}

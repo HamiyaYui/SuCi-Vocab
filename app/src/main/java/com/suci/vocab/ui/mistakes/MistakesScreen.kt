@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Refresh
@@ -68,6 +69,8 @@ import com.suci.vocab.ui.adaptive.LocalWindowLayoutClass
 import com.suci.vocab.ui.adaptive.WindowLayoutClass
 import com.suci.vocab.ui.components.EmptyStateView
 import com.suci.vocab.ui.components.MistakeDots
+import com.suci.vocab.ui.components.ProfileSwitcherDialog
+import com.suci.vocab.ui.components.ProfileSwitcherPill
 import com.suci.vocab.ui.components.SoftTag
 import com.suci.vocab.ui.components.SuCiCard
 import com.suci.vocab.ui.theme.LocalSuCiColors
@@ -86,14 +89,17 @@ fun MistakesScreen(
     ttsManager: WordTtsManager,
     settings: UserSettings,
     onStartStudy: (StudyLaunchRequest) -> Unit,
+    onOpenPhotoScan: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
+    val activeProfile by repository.observeActiveProfile().collectAsState(initial = null)
     val allMistakes by repository.observeAllMistakes().collectAsState(initial = emptyList())
     val wordbooks by repository.observeWordbookSummaries().collectAsState(initial = emptyList())
     val layoutClass = LocalWindowLayoutClass.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    var showProfileDialog by remember { mutableStateOf(false) }
     var selectedBookId by remember { mutableStateOf<Long?>(null) }
     var onlyHighFrequency by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(MistakeSort.MOST_FREQUENT) }
@@ -151,6 +157,12 @@ fun MistakesScreen(
         )
     }
 
+    val profileDisplayName = activeProfile?.name ?: "默认用户"
+    val launchExport = {
+        val safeName = profileDisplayName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        exportLauncher.launch("素词错题本-$safeName.csv")
+    }
+
     AnimatedContent(
         targetState = layoutClass == WindowLayoutClass.EXPANDED,
         transitionSpec = {
@@ -170,8 +182,11 @@ fun MistakesScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 MistakesHeader(
+                    profileName = profileDisplayName,
                     hasMistakes = allMistakes.isNotEmpty(),
-                    onExport = { exportLauncher.launch("素词错题本.csv") }
+                    onSwitchProfile = { showProfileDialog = true },
+                    onPhotoScan = onOpenPhotoScan,
+                    onExport = launchExport
                 )
                 MistakesSummaryCard(
                     totalCount = allMistakes.size,
@@ -221,8 +236,11 @@ fun MistakesScreen(
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
             MistakesHeader(
+                profileName = profileDisplayName,
                 hasMistakes = allMistakes.isNotEmpty(),
-                onExport = { exportLauncher.launch("素词错题本.csv") }
+                onSwitchProfile = { showProfileDialog = true },
+                onPhotoScan = onOpenPhotoScan,
+                onExport = launchExport
             )
             Spacer(Modifier.height(14.dp))
             MistakesSummaryCard(
@@ -261,25 +279,62 @@ fun MistakesScreen(
         }
     }
     }
+
+    if (showProfileDialog) {
+        ProfileSwitcherDialog(
+            repository = repository,
+            activeProfileId = activeProfile?.id ?: settings.activeProfileId,
+            onDismiss = { showProfileDialog = false },
+            onShowMessage = onShowMessage
+        )
+    }
 }
 
 @Composable
-private fun MistakesHeader(hasMistakes: Boolean, onExport: () -> Unit) {
+private fun MistakesHeader(
+    profileName: String,
+    hasMistakes: Boolean,
+    onSwitchProfile: () -> Unit,
+    onPhotoScan: () -> Unit,
+    onExport: () -> Unit
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "错题本",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        if (hasMistakes) {
-            TextButton(onClick = onExport) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "错题本",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            ProfileSwitcherPill(
+                profileName = profileName,
+                onClick = onSwitchProfile
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = onPhotoScan,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("导出 CSV")
+                Text("拍照录词")
+            }
+            if (hasMistakes) {
+                TextButton(
+                    onClick = onExport,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("导出")
+                }
             }
         }
     }
